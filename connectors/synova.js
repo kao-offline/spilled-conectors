@@ -67,8 +67,8 @@ function scoreSearchCandidate(query, fields, index = 0) {
 function parseTitleParts(value) {
   const text = stripTags(value);
   return {
-    title: text.replace(/\s*\((19|20)\d{2}\)\s*$/i, "").trim(),
-    year: text.match(/\((19|20)\d{2}\)\s*$/)?.[0]?.replace(/[()]/g, "") ?? null,
+    title: text.replace(/\s*(?:\((19|20)\d{2}\)|(19|20)\d{2})\s*$/i, "").trim(),
+    year: text.match(/(?:\((19|20)\d{2}\)|(19|20)\d{2})\s*$/)?.[0]?.replace(/[()]/g, "").trim() ?? null,
   };
 }
 
@@ -112,6 +112,54 @@ function createItem(input) {
     discoveryScore: input.index !== undefined ? Math.max(0, 1000 - input.index) : undefined,
     recommendationReasons: [],
   };
+}
+
+function normalizeImportSlug(value) {
+  const trimmed = String(value || "").trim().replace(/^\/+|\/+$/g, "");
+  if (/^https?:\/\//i.test(trimmed)) {
+    const parsed = new URL(trimmed);
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    const languageIndex = parts.findIndex((part) => part === "en");
+    return parts.slice(languageIndex >= 0 ? languageIndex + 1 : 0).join("/");
+  }
+  return trimmed.replace(/^en\//i, "");
+}
+
+function showSlugFromImportSlug(importSlug) {
+  return `synova-${importSlug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`;
+}
+
+function matchMeta(html, property) {
+  return String(html || "").match(new RegExp(`<meta[^>]+(?:property|name)=["']${property}["'][^>]+content=["']([^"']*)["']`, "i"))?.[1]?.trim() ?? null;
+}
+
+function matchBackdrop(html) {
+  const raw =
+    String(html || "").match(/class=["']backdrop["'][^>]*style=["'][^"']*background-image:\s*url\(([^)]+)\)/i)?.[1] ??
+    String(html || "").match(/mopie-modal-content[^>]*style=["'][^"']*background-image:\s*url\(([^)]+)\)/i)?.[1] ??
+    null;
+  return raw ? absoluteUrl(raw.replace(/^["']|["']$/g, "")) : null;
+}
+
+function parseVideoSources(html, detailUrl) {
+  const players = [...String(html || "").matchAll(/<source\b[^>]+src=["']([^"']+)["'][^>]*(?:label=["']([^"']+)["'])?/gi)]
+    .flatMap((match, index) => {
+      const sourceUrl = match[1] ? absoluteUrl(match[1]) : null;
+      return sourceUrl ? [{
+        alias: `synova-source-${index}`,
+        provider: "synova",
+        label: match[2]?.trim() || `CineNova ${index + 1}`,
+        sourcePageUrl: detailUrl,
+        embedUrl: sourceUrl,
+      }] : [];
+    });
+  return players.length > 0 ? players : [{
+    alias: "synova-page",
+    provider: "synova",
+    label: "CineNova Page",
+    sourcePageUrl: detailUrl,
+    embedUrl: detailUrl,
+  }];
 }
 
 function parseCards(html, sectionKey = "popular") {
@@ -178,4 +226,53 @@ export async function search({ query }) {
     .filter((item) => (item.matchScore ?? 0) > 0)
     .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0))
     .slice(0, 12);
+}
+
+export async function importItem({ slug }) {
+  const importSlug = normalizeImportSlug(slug);
+  if (!/^(movie|tv)\/\d+(?:\/[a-z0-9-]+)?$/i.test(importSlug)) {
+    throw new Error("Provide a valid CineNova movie or TV slug.");
+  }
+
+  const detailUrl = `${EN_BASE_URL}/${importSlug}`;
+  const html = await fetchText(detailUrl);
+  const rawTitle =
+    stripTags(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? "") ||
+    matchMeta(html, "og:title") ||
+    importSlug.split("/").pop()?.replace(/-/g, " ") ||
+    "CineNova title";
+  const { title, year } = parseTitleParts(rawTitle);
+  const posterUrl = matchMeta(html, "og:image");
+  const showSlug = showSlugFromImportSlug(importSlug);
+  const importedAt = Date.now();
+  const mediaType = importSlug.startsWith("tv/") ? "serial" : "movie";
+  const players = parseVideoSources(html, detailUrl);
+  const episode = {
+    id: `${showSlug}:s1e1`,
+    showSlug,
+    showTitle: title || showSlug,
+    posterUrl: posterUrl ? absoluteUrl(posterUrl) : undefined,
+    seasonNumber: 1,
+    episodeNumber: 1,
+    episodeCode: mediaType === "movie" ? "movie" : "s1e1",
+    episodeTitle: title || null,
+    episodeUrl: detailUrl,
+    players,
+    selectedPlayerAlias: players[0]?.alias ?? "synova-page",
+    importedAt,
+  };
+
+  return {
+    slug: showSlug,
+    title: title || showSlug,
+    altTitle: null,
+    description: matchMeta(html, "og:description"),
+    years: year,
+    posterUrl: posterUrl ? absoluteUrl(posterUrl) : null,
+    backdropUrl: matchBackdrop(html),
+    clearLogoUrl: null,
+    availableSeasons: [1],
+    importedAt,
+    episodes: [episode],
+  };
 }

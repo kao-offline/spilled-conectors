@@ -91,8 +91,8 @@
         "entry": "connectors/synova.js"
       },
       "capabilities": {
-        "import": false,
-        "player": false,
+        "import": true,
+        "player": true,
         "search": true,
         "download": false,
         "feeds": [
@@ -105,7 +105,7 @@
             "pageTitle": "Synova Popular Movies",
             "supportsSearch": true,
             "supportsOpenSource": true,
-            "supportsImport": false,
+            "supportsImport": true,
             "sortMode": "newest",
             "itemGranularity": "movie"
           },
@@ -118,7 +118,7 @@
             "pageTitle": "Synova Popular TV",
             "supportsSearch": true,
             "supportsOpenSource": true,
-            "supportsImport": false,
+            "supportsImport": true,
             "sortMode": "newest",
             "itemGranularity": "show"
           }
