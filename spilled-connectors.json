@@ -8,6 +8,9 @@
       "displayName": "SvetSerialu",
       "version": 1,
       "status": "active",
+      "runtime": {
+        "entry": "connectors/svetserialu.js"
+      },
       "capabilities": {
         "import": true,
         "player": true,
@@ -38,6 +41,9 @@
       "displayName": "Bombuj",
       "version": 1,
       "status": "active",
+      "runtime": {
+        "entry": "connectors/bombuj.js"
+      },
       "capabilities": {
         "import": true,
         "player": true,
@@ -81,6 +87,9 @@
       "displayName": "Synova",
       "version": 1,
       "status": "active",
+      "runtime": {
+        "entry": "connectors/synova.js"
+      },
       "capabilities": {
         "import": false,
         "player": false,

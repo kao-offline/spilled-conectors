@@ -12,5 +12,12 @@ The current runtime supports these built-in adapter ids:
 - `bombuj`
 - `synova`
 
-Repository manifests can add or override provider module metadata. Runtime
-fetch/search behavior still needs a matching adapter in the app/server bundle.
+Each module can include a `runtime.entry` that points at an ESM file in this
+repository. The local SpilledCinema runtime fetches that file and calls:
+
+- `getFeed({ moduleId, feedId, cursor, limit })`
+- `search({ moduleId, query })`
+
+Both functions should return the same JSON shapes used by SpilledCinema provider
+feed/search endpoints. Repository runtime code is used before bundled fallback
+adapters when the repository URL is configured in the app.
